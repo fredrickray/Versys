@@ -102,4 +102,5 @@ export enum AuditAction {
   ANNOUNCEMENT_SENT = 'announcement.sent',
   AUTH_LOGIN = 'auth.login',
   AUTH_FAILED = 'auth.failed',
+  AUTH_ACCOUNT_DELETED = 'auth.account_deleted',
 }

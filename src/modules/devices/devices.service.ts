@@ -56,4 +56,9 @@ export class DevicesService {
     if (!tokens.length) return;
     await this.tokens.delete({ token: In(tokens) });
   }
+
+  async removeAllForUser(userId: string): Promise<number> {
+    const result = await this.tokens.delete({ userId });
+    return result.affected ?? 0;
+  }
 }
