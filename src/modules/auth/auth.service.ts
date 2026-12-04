@@ -30,6 +30,13 @@ export class AuthService {
     private readonly channels: ChannelsService,
   ) {}
 
+  private demoOtpFor(phoneE164: string): string | null {
+    const phones = this.config.get<string[]>('demoOtp.phones') ?? [];
+    const code = this.config.get<string>('demoOtp.code') ?? '';
+    if (!code || !phones.includes(phoneE164)) return null;
+    return code;
+  }
+
   async requestOtp(phoneE164: string): Promise<{ expiresInSeconds: number }> {
     const throttleKey = `otp:throttle:${phoneE164}`;
     const throttled = await this.redis.client.get(throttleKey);
@@ -39,10 +46,18 @@ export class AuthService {
 
     const length = this.config.getOrThrow<number>('otp.length');
     const ttl = this.config.getOrThrow<number>('otp.ttlSeconds');
-    const code = String(randomInt(0, 10 ** length)).padStart(length, '0');
+    const demoCode = this.demoOtpFor(phoneE164);
+    const code =
+      demoCode ??
+      String(randomInt(0, 10 ** length)).padStart(length, '0');
 
     await this.redis.client.set(`otp:${phoneE164}`, code, 'EX', ttl);
     await this.redis.client.set(throttleKey, '1', 'EX', 30);
+
+    if (demoCode) {
+      this.logger.log(`Demo OTP path for ${phoneE164} (SMS skipped)`);
+      return { expiresInSeconds: ttl };
+    }
 
     const sms = await this.channels.sendSms({
       toE164: phoneE164,
@@ -73,8 +88,12 @@ export class AuthService {
     phoneE164: string,
     code: string,
   ): Promise<{ accessToken: string; refreshToken: string; expiresIn: string }> {
+    const demoCode = this.demoOtpFor(phoneE164);
     const stored = await this.redis.client.get(`otp:${phoneE164}`);
-    if (!stored || stored !== code) {
+    const ok =
+      (demoCode && code === demoCode) ||
+      (stored !== null && stored === code);
+    if (!ok) {
       await this.audit.append({
         action: AuditAction.AUTH_FAILED,
         metadata: { phoneE164, reason: 'invalid_otp' },

@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   NotFoundException,
   Patch,
@@ -34,5 +35,12 @@ export class UsersController {
     const profile = await this.users.updateProfile(user.userId, dto);
     if (!profile) throw new NotFoundException('user_not_found');
     return profile;
+  }
+
+  @Delete('me')
+  async deleteMe(
+    @CurrentUser() user: AuthUser,
+  ): Promise<{ deleted: true }> {
+    return this.users.deleteAccount(user.userId);
   }
 }

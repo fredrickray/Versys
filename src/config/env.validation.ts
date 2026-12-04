@@ -56,6 +56,25 @@ export const envSchema = z
     /** PEM private key; use \n for newlines in .env */
     FIREBASE_PRIVATE_KEY: z.string().optional().default(''),
 
+    /** Native APNs (.p8) for iOS device tokens from the mobile app */
+    APNS_ENABLED: bool.default(false),
+    APNS_KEY_ID: z.string().optional().default(''),
+    APNS_TEAM_ID: z.string().optional().default(''),
+    APNS_BUNDLE_ID: z.string().optional().default('com.versys.app'),
+    /** PEM contents; use \n for newlines in .env */
+    APNS_KEY_P8: z.string().optional().default(''),
+    /** Or path to AuthKey_XXXX.p8 on disk */
+    APNS_KEY_PATH: z.string().optional().default(''),
+    /** true = api.push.apple.com (TestFlight/App Store) */
+    APNS_PRODUCTION: bool.default(true),
+
+    /**
+     * Comma-separated E.164 phones that always use DEMO_OTP_CODE (TestFlight testers).
+     * Leave empty to disable.
+     */
+    DEMO_OTP_PHONES: z.string().optional().default(''),
+    DEMO_OTP_CODE: z.string().optional().default(''),
+
     SMS_PROVIDER: z.enum(['mock', 'termii', 'aggregator']).default('mock'),
     SMS_TERMII_API_KEY: z.string().optional().default(''),
     SMS_TERMII_SENDER_ID: z.string().optional().default(''),

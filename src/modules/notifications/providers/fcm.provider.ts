@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { cert, getApps, initializeApp, type App } from 'firebase-admin/app';
 import { getMessaging, type Messaging } from 'firebase-admin/messaging';
 import { DevicesService } from '../../devices/devices.service';
+import { ApnsProvider } from './apns.provider';
 
 export type PushMessage = {
   userId: string;
@@ -33,6 +34,7 @@ export class FcmProvider implements OnModuleInit {
   constructor(
     private readonly config: ConfigService,
     private readonly devices: DevicesService,
+    private readonly apns: ApnsProvider,
   ) {}
 
   onModuleInit(): void {
@@ -95,23 +97,56 @@ export class FcmProvider implements OnModuleInit {
     };
 
     const messaging = this.ensureClient();
-    if (!messaging) {
-      this.logger.debug(
-        `mock FCM → user=${message.userId} title=${message.title} alarm=${data.alarm}`,
-      );
-      return { ok: true, mock: true };
-    }
-
     const rows = await this.devices.findTokensForUser(message.userId);
     if (!rows.length) {
       this.logger.warn(
-        `FCM skip — no device tokens for user=${message.userId}`,
+        `Push skip — no device tokens for user=${message.userId}`,
       );
       return { ok: false, mock: false, successCount: 0, failureCount: 0 };
     }
 
-    const tokens = rows.map((r) => r.token);
+    const iosRows = rows.filter((r) => r.platform === 'ios');
+    const fcmRows = rows.filter((r) => r.platform !== 'ios');
     const high = !!message.highPriority || !!message.alarm;
+
+    let successCount = 0;
+    let failureCount = 0;
+    let anyMock = false;
+    let anyReal = false;
+
+    if (iosRows.length) {
+      const apnsResult = await this.apns.sendToTokens(iosRows, message);
+      successCount += apnsResult.successCount ?? 0;
+      failureCount += apnsResult.failureCount ?? 0;
+      if (apnsResult.mock) anyMock = true;
+      else anyReal = true;
+      if (apnsResult.deadTokens.length) {
+        await this.devices.removeTokens(apnsResult.deadTokens);
+      }
+    }
+
+    if (!fcmRows.length) {
+      return {
+        ok: successCount > 0 || (anyMock && iosRows.length > 0),
+        mock: anyMock && !anyReal,
+        successCount,
+        failureCount,
+      };
+    }
+
+    if (!messaging) {
+      this.logger.debug(
+        `mock FCM → user=${message.userId} android/web=${fcmRows.length} title=${message.title}`,
+      );
+      return {
+        ok: true,
+        mock: true,
+        successCount: successCount + fcmRows.length,
+        failureCount,
+      };
+    }
+
+    const tokens = fcmRows.map((r) => r.token);
 
     try {
       const response = await messaging.sendEachForMulticast({
@@ -159,18 +194,26 @@ export class FcmProvider implements OnModuleInit {
       });
       if (dead.length) await this.devices.removeTokens(dead);
 
-      const ok = response.successCount > 0;
+      successCount += response.successCount;
+      failureCount += response.failureCount;
+      anyReal = true;
+
       return {
-        ok,
+        ok: successCount > 0,
         mock: false,
-        successCount: response.successCount,
-        failureCount: response.failureCount,
+        successCount,
+        failureCount,
       };
     } catch (err) {
       this.logger.error(
         `FCM send failed: ${err instanceof Error ? err.message : String(err)}`,
       );
-      return { ok: false, mock: false };
+      return {
+        ok: successCount > 0,
+        mock: anyMock && !anyReal,
+        successCount,
+        failureCount: failureCount + fcmRows.length,
+      };
     }
   }
 }

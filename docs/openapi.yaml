@@ -123,6 +123,35 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /users/me:
+    get:
+      tags: [Users]
+      summary: Current user profile
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Profile
+    patch:
+      tags: [Users]
+      summary: Update current user profile
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Updated profile
+    delete:
+      tags: [Users]
+      summary: Delete (deactivate) current account
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Account deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deleted]
+                properties:
+                  deleted: { type: boolean }
   /incidents:
     post:
       tags: [Incidents]

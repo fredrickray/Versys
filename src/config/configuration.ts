@@ -49,6 +49,26 @@ export default () => {
       clientEmail: env.FIREBASE_CLIENT_EMAIL || '',
       privateKey: env.FIREBASE_PRIVATE_KEY || '',
     },
+    apns: {
+      enabled: String(env.APNS_ENABLED) === 'true' || env.APNS_ENABLED === true,
+      keyId: env.APNS_KEY_ID || '',
+      teamId: env.APNS_TEAM_ID || '',
+      bundleId: env.APNS_BUNDLE_ID || 'com.versys.app',
+      keyP8: env.APNS_KEY_P8 || '',
+      keyPath: env.APNS_KEY_PATH || '',
+      production:
+        env.APNS_PRODUCTION === undefined
+          ? true
+          : String(env.APNS_PRODUCTION) === 'true' ||
+            env.APNS_PRODUCTION === true,
+    },
+    demoOtp: {
+      phones: (env.DEMO_OTP_PHONES ?? '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+      code: (env.DEMO_OTP_CODE ?? '').trim(),
+    },
     smsProvider: env.SMS_PROVIDER ?? 'mock',
     sms: {
       termii: {
