@@ -6,3 +6,6 @@ coverage/
 *.log
 .DS_Store
 .tmp/
+
+# Local Apple/Firebase secrets — never commit
+secrets/

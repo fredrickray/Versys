@@ -7,6 +7,7 @@ import { UsersModule } from '../users/users.module';
 import { NotificationAttemptEntity } from './entities/notification-attempt.entity';
 import { NotificationsController } from './notifications.controller';
 import { NotificationsService } from './notifications.service';
+import { ApnsProvider } from './providers/apns.provider';
 import { FcmProvider } from './providers/fcm.provider';
 
 @Module({
@@ -18,7 +19,7 @@ import { FcmProvider } from './providers/fcm.provider';
     DevicesModule,
   ],
   controllers: [NotificationsController],
-  providers: [NotificationsService, FcmProvider],
-  exports: [NotificationsService, FcmProvider],
+  providers: [NotificationsService, ApnsProvider, FcmProvider],
+  exports: [NotificationsService, FcmProvider, ApnsProvider],
 })
 export class NotificationsModule {}
