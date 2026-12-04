@@ -26,12 +26,14 @@ import { SnakeNamingStrategy } from './naming.strategy';
         if (url) {
           return { ...base, url };
         }
+        // Credentials come from env via ConfigService (not hardcoded).
+        const dbPassword = config.getOrThrow<string>('database.password');
         return {
           ...base,
           host: config.getOrThrow<string>('database.host'),
           port: config.getOrThrow<number>('database.port'),
           username: config.getOrThrow<string>('database.username'),
-          password: config.getOrThrow<string>('database.password'),
+          password: dbPassword,
           database: config.getOrThrow<string>('database.database'),
         };
       },

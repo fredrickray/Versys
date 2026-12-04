@@ -30,7 +30,9 @@ export class ApnsProvider implements OnModuleInit {
     this.initAttempted = true;
 
     if (!this.config.get<boolean>('apns.enabled')) {
-      this.logger.log('APNs disabled — iOS pushes stay mocked when no FCM path');
+      this.logger.log(
+        'APNs disabled — iOS pushes stay mocked when no FCM path',
+      );
       return false;
     }
 
@@ -93,7 +95,13 @@ export class ApnsProvider implements OnModuleInit {
     message: PushMessage,
   ): Promise<PushResult & { deadTokens: string[] }> {
     if (!rows.length) {
-      return { ok: false, mock: false, successCount: 0, failureCount: 0, deadTokens: [] };
+      return {
+        ok: false,
+        mock: false,
+        successCount: 0,
+        failureCount: 0,
+        deadTokens: [],
+      };
     }
 
     const auth = this.bearerToken();
@@ -212,7 +220,9 @@ export class ApnsProvider implements OnModuleInit {
         const text = Buffer.concat(chunks).toString('utf8');
         let reason = '';
         try {
-          reason = text ? (JSON.parse(text) as { reason?: string }).reason ?? text : '';
+          reason = text
+            ? ((JSON.parse(text) as { reason?: string }).reason ?? text)
+            : '';
         } catch {
           reason = text;
         }
@@ -222,8 +232,13 @@ export class ApnsProvider implements OnModuleInit {
           reason === 'Unregistered';
         resolve({ ok: status === 200, dead, status, reason });
       });
-      req.on('error', (err) => {
-        resolve({ ok: false, dead: false, status: 0, reason: err.message });
+      req.on('error', (err: Error) => {
+        resolve({
+          ok: false,
+          dead: false,
+          status: 0,
+          reason: err.message,
+        });
       });
       req.end(body);
     });
