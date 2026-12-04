@@ -1,7 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { StaffCategory, UserCategory } from '../../common/enums';
+import { randomBytes } from 'crypto';
+import { DataSource, Repository } from 'typeorm';
+import { STAFF_GEO_KEY } from '../../common/constants/location';
+import { AuditAction, StaffCategory, UserCategory } from '../../common/enums';
+import { RedisService } from '../../redis/redis.service';
+import { AuditService } from '../audit/audit.service';
+import { DevicesService } from '../devices/devices.service';
 import { UserEntity } from './entities/user.entity';
 
 export type UserProfile = {
@@ -31,6 +36,10 @@ export class UsersService {
   constructor(
     @InjectRepository(UserEntity)
     private readonly users: Repository<UserEntity>,
+    private readonly devices: DevicesService,
+    private readonly redis: RedisService,
+    private readonly audit: AuditService,
+    private readonly dataSource: DataSource,
   ) {}
 
   findById(id: string): Promise<UserEntity | null> {
@@ -96,5 +105,59 @@ export class UsersService {
       .orderBy('u.staff_category', 'ASC')
       .addOrderBy('u.full_name', 'ASC')
       .getMany();
+  }
+
+  /**
+   * Apple Guideline 5.1.1 — soft-delete + scrub PII. Historical ops rows kept.
+   */
+  async deleteAccount(userId: string): Promise<{ deleted: true }> {
+    const user = await this.findById(userId);
+    if (!user) {
+      return { deleted: true };
+    }
+
+    const phoneE164 = user.phoneE164;
+    await this.devices.removeAllForUser(userId);
+
+    try {
+      await this.redis.client.zrem(STAFF_GEO_KEY, userId);
+      await this.redis.client.del(`loc:meta:${userId}`);
+      await this.redis.client.del(`otp:${phoneE164}`);
+      await this.redis.client.del(`otp:throttle:${phoneE164}`);
+    } catch {
+      /* best-effort Redis cleanup */
+    }
+
+    await this.dataSource.query(
+      `DELETE FROM location_pings WHERE user_id = $1`,
+      [userId],
+    );
+    await this.dataSource.query(
+      `DELETE FROM notification_attempts WHERE user_id = $1`,
+      [userId],
+    );
+    await this.dataSource.query(
+      `UPDATE incidents SET reporter_phone_e164 = NULL, reporter_user_id = NULL
+       WHERE reporter_user_id = $1`,
+      [userId],
+    );
+
+    user.isActive = false;
+    user.fullName = null;
+    // varchar(32) — keep scrubbed id short and unique
+    user.phoneE164 = `d${randomBytes(14).toString('hex')}`;
+    user.staffRoleKey = null;
+    user.staffCategory = null;
+    user.isDispatcher = false;
+    user.userCategory = UserCategory.GENERAL;
+    await this.users.save(user);
+
+    await this.audit.append({
+      action: AuditAction.AUTH_ACCOUNT_DELETED,
+      actorUserId: userId,
+      metadata: { formerPhoneE164: phoneE164 },
+    });
+
+    return { deleted: true };
   }
 }
