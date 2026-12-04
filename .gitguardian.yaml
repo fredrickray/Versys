@@ -1,0 +1,6 @@
+# Fixtures and env-wired config — not real credentials.
+version: 2
+paths-ignore:
+  - '**/connection-urls.spec.ts'
+  - '**/*.spec.ts'
+  - '**/test/**'

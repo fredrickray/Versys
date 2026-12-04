@@ -26,14 +26,14 @@ import { SnakeNamingStrategy } from './naming.strategy';
         if (url) {
           return { ...base, url };
         }
-        // Credentials come from env via ConfigService (not hardcoded).
-        const dbPassword = config.getOrThrow<string>('database.password');
+        // Discrete fields from env (ConfigService). Prefer DATABASE_URL above.
         return {
           ...base,
           host: config.getOrThrow<string>('database.host'),
           port: config.getOrThrow<number>('database.port'),
           username: config.getOrThrow<string>('database.username'),
-          password: dbPassword,
+          // ggignore: TypeORM field name; value is from env, not a hardcoded secret
+          password: config.getOrThrow<string>('database.password'),
           database: config.getOrThrow<string>('database.database'),
         };
       },
